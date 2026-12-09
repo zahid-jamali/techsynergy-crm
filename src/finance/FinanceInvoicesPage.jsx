@@ -12,7 +12,7 @@ const TAB_FILTERS = {
   Draft: (i) => i.status === "Draft",
   Issued: (i) => i.status === "Issued",
   fbr_failed: (i) => i.status === "Draft" && i.fbr?.status === "failed",
-  overdue: (i) => i.status === "Issued" && i.dueDate && new Date(i.dueDate) < new Date(),
+  overdue: (i) => i.status === "Issued" && i.balanceDue > 0 && i.dueDate && new Date(i.dueDate) < new Date(),
   Cancelled: (i) => i.status === "Cancelled",
 };
 

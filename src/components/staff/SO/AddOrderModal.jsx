@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 
-const AddOrderModal = ({ onClose, onSuccess }) => {
+const AddOrderModal = ({ onClose, onSuccess, returnedOrder }) => {
   const token = sessionStorage.getItem("token");
 
   const [quotes, setQuotes] = useState([]);
-  const [quoteQuery, setQuoteQuery] = useState("");
-  const [selectedQuote, setSelectedQuote] = useState(null);
+  const [quoteQuery, setQuoteQuery] = useState(returnedOrder?.finalQuote?.subject || "");
+  const [selectedQuote, setSelectedQuote] = useState(returnedOrder?.finalQuote || null);
   const [purchaseOrderFile, setPurchaseOrderFile] = useState(null);
 
   const [loading, setLoading] = useState(false);
@@ -13,9 +13,9 @@ const AddOrderModal = ({ onClose, onSuccess }) => {
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
-    products: [],
-    otherTax: [], // ✅ rename
-    currency: "USD",
+    products: returnedOrder?.products || [],
+    otherTax: returnedOrder?.otherTax || [],
+    currency: returnedOrder?.currency || "USD",
   });
 
   /*
@@ -203,6 +203,8 @@ PO FILE HANDLING
     setLoading(true);
 
     try {
+      const route = returnedOrder ? `orders/${returnedOrder._id}/resubmit` : "orders/create";
+      const method = returnedOrder ? "PUT" : "POST";
       let res;
 
       /*
@@ -220,8 +222,8 @@ PO FILE HANDLING
 
         fd.append("purchaseOrder", purchaseOrderFile);
 
-        res = await fetch(`${process.env.REACT_APP_BACKEND_URL}orders/create`, {
-          method: "POST",
+        res = await fetch(`${process.env.REACT_APP_BACKEND_URL}${route}`, {
+          method,
           headers: {
             authorization: `Bearer ${token}`,
           },
@@ -233,8 +235,8 @@ PO FILE HANDLING
       NORMAL JSON
       ===============================
       */
-        res = await fetch(`${process.env.REACT_APP_BACKEND_URL}orders/create`, {
-          method: "POST",
+        res = await fetch(`${process.env.REACT_APP_BACKEND_URL}${route}`, {
+          method,
           headers: {
             "Content-Type": "application/json",
             authorization: `Bearer ${token}`,
@@ -253,7 +255,10 @@ PO FILE HANDLING
         });
       }
 
-      if (!res.ok) throw new Error("Order creation failed");
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.message || "Could not save the sales order");
+      }
 
       onSuccess();
       onClose();
@@ -280,11 +285,11 @@ PO FILE HANDLING
           <div className="flex justify-between items-center px-8 py-5 border-b border-gray-200">
             <div>
               <h2 className="text-2xl font-bold text-brand">
-                Create Sales Order
+                {returnedOrder ? `Correct ${returnedOrder.orderNumber}` : "Create Sales Order"}
               </h2>
 
               <p className="text-sm text-bodyText mt-1">
-                Generate order from confirmed quotation
+                {returnedOrder?.reviewReason || "Generate order from confirmed quotation"}
               </p>
             </div>
 
@@ -666,7 +671,7 @@ PO FILE HANDLING
                 disabled={loading}
                 className="bg-brand hover:bg-brand/90 px-6 py-2 rounded-lg font-semibold"
               >
-                {loading ? "Creating Order..." : "Create Order"}
+                {loading ? "Saving…" : returnedOrder ? "Resubmit for review" : "Create Order"}
               </button>
             </div>
           </form>

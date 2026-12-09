@@ -21,7 +21,8 @@ export const computeLine = (line = {}, tax = {}) => {
   const { percent, perUnit } = parseRate(tax.rate);
   const third = /3rd schedule/i.test(tax.saleType || "");
   const base = third && fixed > 0 ? fixed : valueExclST;
-  const salesTax = round2((base * percent) / 100 + perUnit * quantity * (1 + percent / 100));
+  const fx = Number(tax.exchangeRate) > 0 ? Number(tax.exchangeRate) : 1;
+  const salesTax = round2((base * percent) / 100 + (perUnit / fx) * quantity * (1 + percent / 100));
   const furtherTax = round2((valueExclST * (Number(tax.furtherTaxPercent) || 0)) / 100);
   const extra = round2(line.extraTax) + round2(line.fedPayable);
   return {

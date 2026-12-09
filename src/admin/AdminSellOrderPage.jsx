@@ -10,6 +10,8 @@ const AdminSellOrderPage = () => {
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
 
   const [viewOrder, setViewOrder] = useState(null);
   const [showApproveSO, setShowApproveSO] = useState(null);
@@ -26,7 +28,7 @@ const AdminSellOrderPage = () => {
 
     try {
       const res = await fetch(
-        `${process.env.REACT_APP_BACKEND_URL}orders/all`,
+        `${process.env.REACT_APP_BACKEND_URL}orders/all?page=${page}`,
         {
           headers: {
             authorization: `Bearer ${token}`,
@@ -37,12 +39,13 @@ const AdminSellOrderPage = () => {
       const data = await res.json();
 
       setOrders(data.data || []);
+      setPages(Math.max(1, data.pagination?.pages || 1));
     } catch (err) {
       console.error("Failed to fetch orders", err);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [page, token]);
 
   useEffect(() => {
     fetchOrders();
@@ -129,15 +132,10 @@ const AdminSellOrderPage = () => {
                   {/* APPROVAL */}
 
                   <td className="p-3">
-                    {order.isSOApproved ? (
-                      <span className="px-2 py-1 rounded bg-emerald-600 text-xs">
-                        Approved
-                      </span>
-                    ) : (
-                      <span className="px-2 py-1 rounded bg-brand text-xs">
-                        Pending
-                      </span>
-                    )}
+                    <span className={order.status === "Accepted" ? "text-emerald-700" : "text-bodyText"}>
+                      {order.status === "Accepted" ? "Approved" : order.status}
+                    </span>
+                    {order.reviewReason && <p className="mt-1 text-xs text-bodyText">{order.reviewReason}</p>}
                   </td>
 
                   {/* TOTAL */}
@@ -162,12 +160,12 @@ const AdminSellOrderPage = () => {
 
                   <td className="p-3 flex gap-2">
                     {/* APPROVE */}
-                    {!order.isSOApproved && (
+                    {order.status === "Pending" && (
                       <button
                         onClick={() => setShowApproveSO(order)}
                         className="text-amber-700 hover:underline"
                       >
-                        Approve-SO
+                        Review
                       </button>
                     )}
                     {/* ORDER PDF */}
@@ -200,6 +198,13 @@ const AdminSellOrderPage = () => {
           </tbody>
         </table>
       </div>
+      {pages > 1 && (
+        <nav className="mt-4 flex items-center justify-end gap-3" aria-label="Sales order pages">
+          <button className="btn-secondary" disabled={loading || page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <span className="text-sm text-bodyText">Page {page} of {pages}</span>
+          <button className="btn-secondary" disabled={loading || page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+        </nav>
+      )}
 
       {/* MODALS */}
 

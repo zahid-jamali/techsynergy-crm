@@ -129,10 +129,10 @@ export default function FinanceReportsPage() {
           {!loading && report?.invoices?.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan="5">Period total</td>
-                <td className="text-right tabular-nums">{fmtMoney(t.valueExclST, "")}</td>
-                <td className="text-right tabular-nums">{fmtMoney(t.salesTax, "")}</td>
+                <td colSpan="5">Period total (PKR)</td>
                 <td className="text-right tabular-nums">{fmtMoney(t.totalRevenue, "")}</td>
+                <td className="text-right tabular-nums">{fmtMoney(t.salesTax, "")}</td>
+                <td className="text-right tabular-nums">{fmtMoney(t.totalBilled, "")}</td>
                 <td />
               </tr>
             </tfoot>

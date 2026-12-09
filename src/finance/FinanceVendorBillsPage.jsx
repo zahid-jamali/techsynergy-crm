@@ -12,6 +12,7 @@ export default function FinanceVendorBillsPage() {
     vendorBillRef: "",
     billDate: new Date().toISOString().slice(0, 10),
     currency: "PKR",
+    fxRateToPKR: "",
     productName: "",
     quantity: 1,
     listPrice: "",
@@ -40,6 +41,7 @@ export default function FinanceVendorBillsPage() {
           vendorBillRef: form.vendorBillRef,
           billDate: form.billDate,
           currency: form.currency,
+          fxRateToPKR: form.fxRateToPKR,
           description: form.description,
           post: true,
           lines: [
@@ -61,9 +63,11 @@ export default function FinanceVendorBillsPage() {
     }
   };
 
-  const cancel = async (id) => {
-    await api(`finance/ledger/vendor-bills/${id}/cancel`, { method: "PATCH" });
-    await load();
+  const billAction = async (id, action) => {
+    try {
+      await api(`finance/ledger/vendor-bills/${id}/${action}`, { method: "PATCH" });
+      await load();
+    } catch (err) { setError(err.message); }
   };
 
   return (
@@ -93,6 +97,8 @@ export default function FinanceVendorBillsPage() {
         <input
           className="input"
           placeholder="Vendor bill no."
+          required
+          maxLength={100}
           value={form.vendorBillRef}
           onChange={(e) => setForm({ ...form, vendorBillRef: e.target.value })}
         />
@@ -132,6 +138,7 @@ export default function FinanceVendorBillsPage() {
           <option>PKR</option>
           <option>USD</option>
         </select>
+        {form.currency === "USD" && <label className="text-sm">PKR per USD<input className="input w-full" type="number" step="any" min="1.00001" required value={form.fxRateToPKR} onChange={(e) => setForm({ ...form, fxRateToPKR: e.target.value })} /></label>}
         <button className="btn-primary" disabled={saving}>
           {saving ? "Saving..." : "Create & post bill"}
         </button>
@@ -155,6 +162,7 @@ export default function FinanceVendorBillsPage() {
                 <td className="font-medium">{bill.billNumber}</td>
                 <td>{bill.vendor?.name || "-"}</td>
                 <td>
+                  {bill.status === "draft" && <button type="button" className="mr-3 text-brand" onClick={() => billAction(bill._id, "post")}>Post</button>}
                   {bill.currency} {bill.grandTotal?.toLocaleString()}
                 </td>
                 <td>
@@ -166,7 +174,7 @@ export default function FinanceVendorBillsPage() {
                     <button
                       type="button"
                       className="text-red-600 text-sm hover:underline"
-                      onClick={() => cancel(bill._id)}
+                      onClick={() => billAction(bill._id, "cancel")}
                     >
                       Cancel
                     </button>

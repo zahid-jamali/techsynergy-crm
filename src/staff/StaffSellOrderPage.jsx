@@ -39,17 +39,6 @@ const StaffSellOrderPage = () => {
     fetchOrders();
   }, [fetchOrders]);
 
-  const getStatusBadge = (approved) => {
-    if (approved)
-      return (
-        <span className="px-2 py-1 text-xs rounded bg-emerald-600">Approved</span>
-      );
-
-    return (
-      <span className="px-2 py-1 text-xs rounded bg-yellow-600">Pending</span>
-    );
-  };
-
   return (
     <div className="p-6 text-heading">
       {/* HEADER */}
@@ -141,7 +130,10 @@ const StaffSellOrderPage = () => {
                   </td>
 
                   <td className="px-4 py-3">
-                    {getStatusBadge(order.isSOApproved)}
+                    <span className={order.status === "Accepted" ? "text-emerald-700" : "text-bodyText"}>
+                      {order.status === "Accepted" ? "Approved" : order.status}
+                    </span>
+                    {order.reviewReason && <p className="text-xs text-bodyText">{order.reviewReason}</p>}
                   </td>
 
                   <td className="px-4 py-3 font-semibold text-red-400">
@@ -169,9 +161,6 @@ const StaffSellOrderPage = () => {
 
                       {order.status === "Pending" && (
                         <>
-                          <button className="px-3 py-1 text-xs rounded bg-blue-600 hover:bg-blue-700">
-                            Edit
-                          </button>
 
                           <button
                             onClick={() => {
@@ -183,6 +172,15 @@ const StaffSellOrderPage = () => {
                             Delete
                           </button>
                         </>
+                      )}
+                      {order.status === "Returned" && (
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedOrder(order); setShowModal("Resubmit"); }}
+                          className="px-3 py-1 text-xs rounded bg-brand"
+                        >
+                          Correct and resubmit
+                        </button>
                       )}
                       {order.purchaseOrder?.url && (
                         <a
@@ -213,8 +211,9 @@ const StaffSellOrderPage = () => {
 
       {/* MODAL */}
 
-      {showModal === "Add" && (
+      {["Add", "Resubmit"].includes(showModal) && (
         <AddOrderModal
+          returnedOrder={showModal === "Resubmit" ? selectedOrder : null}
           onClose={() => setShowModal(false)}
           onSuccess={() => {
             setShowModal(null);

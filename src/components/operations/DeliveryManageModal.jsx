@@ -207,13 +207,14 @@ const DeliveryManageModal = ({ order, delivery: existing, onClose, onSuccess }) 
   ) : locked ? (
     <>
       <button className="btn-secondary" onClick={() => challan(false)}><Download size={16} /> Challan PDF</button>
+      {order?._id && <button className="btn-secondary" disabled={!!busy} onClick={create}>Create another delivery</button>}
       <button className="btn-primary" onClick={onClose}>Done</button>
     </>
   ) : (
     <>
-      <button className="btn-secondary" disabled={!!busy} onClick={() => save()}>
+      {delivery.status !== "delivered" && <button className="btn-secondary" disabled={!!busy} onClick={() => save()}>
         {busy === "save" ? <Spinner /> : <Save size={16} />} Save
-      </button>
+      </button>}
       {delivery.status === "draft" && (
         <button className="btn-secondary" disabled={!!busy} onClick={() => save("in_transit")}>
           {busy === "transit" ? <Spinner /> : <Truck size={16} />} Dispatch (in transit)
