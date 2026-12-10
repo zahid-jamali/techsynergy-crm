@@ -168,6 +168,14 @@ const DeliveryManageModal = ({ order, delivery: existing, onClose, onSuccess }) 
     return send(status ? "transit" : "save", `deliveries/${delivery._id}`, "PUT", fd, status === "in_transit" ? "Marked as in transit" : "Delivery saved");
   };
   const deliver = () => send("deliver", `deliveries/${delivery._id}/deliver`, "PATCH", body(true), "Marked as delivered");
+  const deliverDirect = () => {
+    const quantity = delivery ? "the quantities shown below" : "all remaining approved quantities";
+    if (!window.confirm(`Confirm that Operations already delivered ${quantity}. This sends the delivery to Finance.`)) return;
+    const fd = body(Boolean(delivery));
+    fd.append("completionMethod", "direct");
+    if (!delivery) fd.append("orderId", order._id);
+    return send("direct", delivery ? `deliveries/${delivery._id}/deliver` : "deliveries", delivery ? "PATCH" : "POST", fd);
+  };
   const forward = async () => {
     setBusy("forward");
     setMsg(null);
@@ -200,6 +208,9 @@ const DeliveryManageModal = ({ order, delivery: existing, onClose, onSuccess }) 
   const footer = loading ? null : !delivery ? (
     <>
       <button className="btn-secondary" onClick={onClose}>Close</button>
+      <button className="btn-secondary" disabled={!!busy || !order?._id} onClick={deliverDirect}>
+        {busy === "direct" ? <Spinner /> : <CheckCircle2 size={16} />} Record direct delivery
+      </button>
       <button className="btn-primary" disabled={!!busy || !order?._id} onClick={create}>
         {busy === "create" ? <Spinner /> : <Truck size={16} />} Create delivery challan
       </button>
@@ -218,6 +229,11 @@ const DeliveryManageModal = ({ order, delivery: existing, onClose, onSuccess }) 
       {delivery.status === "draft" && (
         <button className="btn-secondary" disabled={!!busy} onClick={() => save("in_transit")}>
           {busy === "transit" ? <Spinner /> : <Truck size={16} />} Dispatch (in transit)
+        </button>
+      )}
+      {delivery.status !== "delivered" && (
+        <button className="btn-secondary" disabled={!!busy} onClick={deliverDirect}>
+          {busy === "direct" ? <Spinner /> : <CheckCircle2 size={16} />} Record direct delivery
         </button>
       )}
       {delivery.status !== "delivered" && (
@@ -259,7 +275,7 @@ const DeliveryManageModal = ({ order, delivery: existing, onClose, onSuccess }) 
 
           {!delivery && (
             <Alert type="info">
-              A delivery challan (DN) will be created for this order with the customer's ship-to address and ordered items.
+              Use direct delivery if Operations already delivered all remaining items. For a partial delivery, create a challan and enter the quantities delivered before confirming.
               You can then adjust quantities, print the challan and record receipt.
             </Alert>
           )}
