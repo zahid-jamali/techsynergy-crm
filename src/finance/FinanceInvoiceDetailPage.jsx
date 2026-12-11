@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -18,7 +18,7 @@ import { api } from "../lib/api";
 import { downloadFile, previewFile } from "../lib/download";
 import { fmtDate, fmtDateTime, fmtMoney, toInputDate } from "../lib/format";
 import { computeLine, computeTotals, FURTHER_TAX_DEFAULT } from "../lib/fbrTax";
-import { Alert, FbrBadge, Field, Modal, Pill, Section, Spinner } from "../components/desk/ui";
+import { Alert, FbrBadge, fbrSubmissionResult, Field, Modal, Pill, Section, Spinner } from "../components/desk/ui";
 import StatusBadge from "../components/StatusBadge";
 import Loading from "../components/Loading";
 
@@ -71,6 +71,7 @@ const toForm = (inv) => ({
 
 export default function FinanceInvoiceDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [invoice, setInvoice] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [adjustments, setAdjustments] = useState([]);
@@ -194,6 +195,22 @@ export default function FinanceInvoiceDetailPage() {
   };
 
   const validate = () => callFbr(`finance/invoices/${id}/fbr/validate`, "POST", "validate");
+
+  const createReplacement = async () => {
+    setBusy("replacement");
+    setMsg(null);
+    try {
+      const { data } = await api("finance/invoices", {
+        method: "POST",
+        body: JSON.stringify({ cancelledInvoiceId: id }),
+      });
+      navigate(`/finance/invoices/${data._id}`);
+    } catch (e) {
+      setMsg({ type: "error", text: e.message });
+    } finally {
+      setBusy("");
+    }
+  };
   const reconcile = async (event) => {
     event.preventDefault();
     setBusy("reconcile");
@@ -311,6 +328,11 @@ export default function FinanceInvoiceDetailPage() {
             {form.buyer.businessName || "-"} · Order {invoice.order?.orderNumber || "-"} · Delivery{" "}
             {invoice.delivery?.deliveryNumber || "-"}
           </p>
+          {invoice.replacesInvoice && (
+            <Link to={`/finance/invoices/${invoice.replacesInvoice._id}`} className="text-sm text-brand underline">
+              Replaces {invoice.replacesInvoice.invoiceNumber}
+            </Link>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn-secondary" onClick={() => doDownload(true)}>
@@ -335,7 +357,13 @@ export default function FinanceInvoiceDetailPage() {
               </button>
             </>
           )}
-          {invoice.status !== "Cancelled" &&
+          {invoice.status === "Cancelled" && !invoice.issuanceStartedAt &&
+            !(invoice.fbr?.irn && invoice.fbr.environment !== "sandbox") && (
+              <button className="btn-primary" disabled={!!busy} onClick={createReplacement}>
+                {busy === "replacement" ? <Spinner /> : <Plus size={16} />} Create replacement draft
+              </button>
+            )}
+          {invoice.status !== "Cancelled" && !invoice.issuanceStartedAt &&
             !(invoice.fbr?.irn && invoice.fbr?.environment === "production") && (
               <button className="btn-ghost text-red-600 hover:bg-red-50" disabled={!!busy} onClick={() => setCancelOpen(true)}>
                 <Ban size={16} /> Cancel
@@ -731,12 +759,13 @@ export default function FinanceInvoiceDetailPage() {
                 <p className="text-sm text-bodyText">No FBR calls yet. Validate before issuing to catch errors early.</p>
               ) : (
                 <ul className="space-y-2.5">
-                  {submissions.map((s) => (
+                  {submissions.map((s) => {
+                    const [tone, label] = fbrSubmissionResult(s);
+                    return (
                     <li key={s._id} className="flex items-start gap-2.5 text-sm">
-                      <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${s.ok ? "bg-emerald-500" : "bg-red-500"}`} />
                       <div className="min-w-0">
                         <p className="text-heading">
-                          {s.mode === "post" ? "Reported" : "Validated"} · {s.ok ? "accepted" : "rejected"}
+                          {s.mode === "post" ? "Report" : "Validate"} <Pill tone={tone}>{label}</Pill>
                           {s.irn ? ` · ${s.irn}` : ""}
                         </p>
                         {!s.ok && <p className="text-xs text-red-700 break-words">{s.errorCode ? `[${s.errorCode}] ` : ""}{s.error}</p>}
@@ -745,7 +774,8 @@ export default function FinanceInvoiceDetailPage() {
                         </p>
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </Section>

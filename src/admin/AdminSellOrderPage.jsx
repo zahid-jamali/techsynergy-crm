@@ -136,6 +136,11 @@ const AdminSellOrderPage = () => {
                       {order.status === "Accepted" ? "Approved" : order.status}
                     </span>
                     {order.reviewReason && <p className="mt-1 text-xs text-bodyText">{order.reviewReason}</p>}
+                    {order.financePricingEditedBy?.name && (
+                      <span className="mt-1 inline-block rounded bg-indigo-50 px-2 py-1 text-xs text-indigo-800">
+                        Pricing updated by {order.financePricingEditedBy.name}
+                      </span>
+                    )}
                   </td>
 
                   {/* TOTAL */}

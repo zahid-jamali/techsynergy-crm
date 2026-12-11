@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, CheckCircle2, Circle, FileCheck2, PlayCircle, RefreshCw, Send, ServerCog, XCircle } from "lucide-react";
 import { api } from "../lib/api";
 import { fmtDateTime } from "../lib/format";
-import { Alert, KpiCard, Modal, PageHeader, Pill, Section, Spinner, TableSkeleton } from "../components/desk/ui";
+import { Alert, fbrSubmissionResult, KpiCard, Modal, PageHeader, Pill, Section, Spinner, TableSkeleton } from "../components/desk/ui";
 
 const STATUS = {
   passed: ["green", "Passed", CheckCircle2],
@@ -207,7 +207,9 @@ export default function FinanceFbrPage() {
                 </tr>
               </thead>
               <tbody>
-                {log.map((r) => (
+                {log.map((r) => {
+                  const [tone, label] = fbrSubmissionResult(r);
+                  return (
                   <tr key={r._id}>
                     <td className="whitespace-nowrap text-xs">{fmtDateTime(r.createdAt)}</td>
                     <td className="text-xs">
@@ -217,7 +219,7 @@ export default function FinanceFbrPage() {
                     <td className="text-xs capitalize">
                       {r.mode} · {r.environment}
                     </td>
-                    <td>{r.ok ? <Pill tone="green">Accepted</Pill> : <Pill tone="red">Rejected</Pill>}</td>
+                    <td><Pill tone={tone}>{label}</Pill></td>
                     <td className="text-xs max-w-sm">
                       {r.ok ? (
                         <span className="font-mono">{r.irn || "-"}</span>
@@ -235,7 +237,8 @@ export default function FinanceFbrPage() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

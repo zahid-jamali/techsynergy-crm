@@ -50,7 +50,7 @@ export default function FinanceQueuePage() {
       <PageHeader
         eyebrow="Billing"
         title="Finance handoff queue"
-        subtitle="Delivered orders forwarded by operations with signed challans — raise the tax invoice from here"
+        subtitle="Raise tax invoices for deliveries forwarded by Operations"
       />
 
       {error && <Alert type="error" onClose={() => setError("")}>{error}</Alert>}
@@ -75,7 +75,7 @@ export default function FinanceQueuePage() {
               <tr>
                 <td colSpan="7">
                   <EmptyState icon={Inbox} title="The queue is clear">
-                    Operations forwards deliveries here once goods are delivered and the signed challan is attached.
+                    Forwarded deliveries appear here after Operations records delivery.
                   </EmptyState>
                 </td>
               </tr>
@@ -105,6 +105,8 @@ export default function FinanceQueuePage() {
                       <a href={fileUrl(item.deliveryNote.url)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-brand hover:underline">
                         <Paperclip size={12} /> Signed challan
                       </a>
+                    ) : item.completionMethod === "direct" ? (
+                      <span className="text-bodyText">Direct delivery</span>
                     ) : (
                       <span className="text-red-600">Missing signed copy</span>
                     )}

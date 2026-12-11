@@ -68,13 +68,27 @@ export function Pill({ tone = "gray", children, className = "" }) {
 const FBR_STATUS = {
   submitted: ["green", "Reported to FBR"],
   validated: ["sky", "FBR validated"],
-  failed: ["red", "FBR rejected"],
+  failed: ["red", "FBR issue"],
   not_submitted: ["gray", "Not reported"],
 };
 
 export function FbrBadge({ fbr }) {
   const [tone, label] = FBR_STATUS[fbr?.status || "not_submitted"] || FBR_STATUS.not_submitted;
   return <Pill tone={tone}>{label}</Pill>;
+}
+
+export function fbrSubmissionResult(submission) {
+  if (submission.ok && submission.mode === "post") {
+    return submission.irn ? ["green", "Accepted"] : ["amber", "Outcome unconfirmed"];
+  }
+  if (submission.ok) return ["green", "Validated"];
+  if (submission.responseKind === "connection_error") return ["amber", "Connection failed"];
+  if (submission.mode === "post" && (
+    submission.responseKind === "transport_error" || submission.responseKind === "invalid_json" ||
+    submission.httpStatus == null || submission.httpStatus === 0 || submission.httpStatus >= 500 ||
+    submission.errorCode === "0510" || submission.irn
+  )) return ["amber", "Outcome unconfirmed"];
+  return ["red", submission.mode === "validate" ? "Validation failed" : "Not accepted"];
 }
 
 const ALERT = {
