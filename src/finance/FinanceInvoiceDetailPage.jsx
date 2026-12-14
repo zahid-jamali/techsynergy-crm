@@ -21,6 +21,7 @@ import { computeLine, computeTotals, FURTHER_TAX_DEFAULT } from "../lib/fbrTax";
 import { Alert, FbrBadge, fbrSubmissionResult, Field, Modal, Pill, Section, Spinner } from "../components/desk/ui";
 import StatusBadge from "../components/StatusBadge";
 import Loading from "../components/Loading";
+import FbrLineTaxEditor from "./FbrLineTaxEditor";
 
 const TERMS = ["Due on receipt", "Net 7", "Net 15", "Net 30", "Net 45", "Net 60"];
 const NOTE_AMOUNTS = [["revenue", "Value excluding tax"], ["salesTax", "Sales tax"], ["furtherTax", "Further tax"], ["extraTax", "Extra tax"], ["fed", "FED"]];
@@ -87,6 +88,7 @@ export default function FinanceInvoiceDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [regCheck, setRegCheck] = useState(null);
+  const [taxLine, setTaxLine] = useState(null);
   const [recovery, setRecovery] = useState({ outcome: "accepted", evidence: "", irn: "" });
 
   const load = useCallback(async () => {
@@ -308,7 +310,9 @@ export default function FinanceInvoiceDetailPage() {
   const isThird = /3rd schedule/i.test(form.tax.saleType || "");
   const unregistered = form.buyer.registrationType !== "Registered";
   const standardUnregistered = form.tax.saleTypeKey === "standard" && unregistered;
-  const showRetailValue = isThird || standardUnregistered;
+  const showRetailValue = isThird || standardUnregistered ||
+    form.lines.some((line) => /3rd schedule/i.test(line.tax?.saleType || "") || Number(line.fixedNotifiedValue) > 0);
+  const productTaxUsed = form.lines.some((line) => Boolean(line.tax));
   const ro = !editable;
 
   return (
@@ -505,6 +509,15 @@ export default function FinanceInvoiceDetailPage() {
                         <td>
                           <input className="input py-1.5" disabled={ro} value={l.productName} placeholder="Product name" onChange={(e) => setLine(i, { productName: e.target.value })} />
                           <input className="input py-1.5 mt-1 text-xs" disabled={ro} value={l.description} placeholder="Description (optional)" onChange={(e) => setLine(i, { description: e.target.value })} />
+                          {l.tax && (
+                            <p className="mt-1 text-xs text-bodyText">
+                              {[l.tax.saleType, l.tax.rate, l.tax.sroScheduleNo, l.tax.sroItemSerialNo].filter(Boolean).join(" · ")}
+                            </p>
+                          )}
+                          {editable && cfg?.enabled && (
+                            <button type="button" className="mt-1 text-xs text-brand hover:underline"
+                              aria-label={`FBR tax settings for line ${i + 1}`} onClick={() => setTaxLine(i)}>FBR tax settings</button>
+                          )}
                         </td>
                         <td>
                           <input
@@ -668,7 +681,7 @@ export default function FinanceInvoiceDetailPage() {
             </div>
           </Section>
 
-          <Section title="Sales tax treatment" description="Drives the FBR sale type and rate">
+          <Section title="Sales tax treatment" description="Invoice defaults for lines without product tax settings">
             <div className="space-y-4">
               <Field label="Sale type">
                 <select className="input" disabled={ro} value={form.tax.saleTypeKey || ""} onChange={(e) => chooseSaleType(e.target.value)}>
@@ -715,7 +728,7 @@ export default function FinanceInvoiceDetailPage() {
                 ["Gross amount", totals.gross],
                 ...(totals.discount ? [["Discount", -totals.discount]] : []),
                 ["Value excl. sales tax", totals.valueExclST],
-                [`Sales tax (${form.tax.rate || "-"})`, totals.salesTax],
+                [productTaxUsed ? "Sales tax" : `Sales tax (${form.tax.rate || "-"})`, totals.salesTax],
                 ...(totals.furtherTax ? [[`Further tax (${form.tax.furtherTaxPercent}%)`, totals.furtherTax]] : []),
                 ...(totals.extra ? [["Extra tax / FED", totals.extra]] : []),
               ].map(([k, v]) => (
@@ -769,6 +782,9 @@ export default function FinanceInvoiceDetailPage() {
                           {s.irn ? ` · ${s.irn}` : ""}
                         </p>
                         {!s.ok && <p className="text-xs text-red-700 break-words">{s.errorCode ? `[${s.errorCode}] ` : ""}{s.error}</p>}
+                        {s.itemErrors?.filter((item) => item.itemSNo).map((item, index) => (
+                          <p key={index} className="text-xs text-red-700">Line {item.itemSNo} · {item.errorCode || "FBR rejected this line"}</p>
+                        ))}
                         <p className="text-xs text-bodyText">
                           {fmtDateTime(s.createdAt)} · {s.createdBy?.name || "-"}
                         </p>
@@ -791,6 +807,15 @@ export default function FinanceInvoiceDetailPage() {
         </div>
       </div>
 
+      {taxLine !== null && form.lines[taxLine] && (
+        <FbrLineTaxEditor line={form.lines[taxLine]} fallback={form.tax} invoiceDate={form.documentDate}
+          sellerProvince={cfg?.seller?.province} onClose={() => setTaxLine(null)}
+          onApply={(tax, saved) => {
+            setLine(taxLine, { tax });
+            setTaxLine(null);
+            if (saved) setMsg({ type: "success", text: "Product tax settings saved. Save the draft to keep this invoice’s changes." });
+          }} />
+      )}
       {confirmIssue && (
         <Modal
           title={cfg?.enabled ? "Issue and report to FBR?" : "Issue invoice?"}

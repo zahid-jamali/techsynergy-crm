@@ -7,9 +7,12 @@ export const parseRate = (rate) => {
   const raw = String(rate ?? "").trim();
   if (!raw || /exempt/i.test(raw)) return { percent: 0, perUnit: 0 };
   const pct = raw.match(/(\d+(?:\.\d+)?)\s*%/);
-  const per = raw.match(/Rs\.?\s*(\d+(?:\.\d+)?)\s*per/i);
+  const per = raw.match(/(?:Rs\.?|rupees)\s*(\d+(?:\.\d+)?)\s*per/i);
   return { percent: pct ? Number(pct[1]) : 0, perUnit: per ? Number(per[1]) : 0 };
 };
+
+export const supportsReferenceRate = (rate) =>
+  /^(?:exempt|\d+(?:\.\d+)?\s*%(?:\s*(?:and|along with)\s*(?:Rs\.?|rupees)\s*\d+(?:\.\d+)?\s*per\s+.+)?)$/i.test(rate);
 
 export const computeLine = (line = {}, tax = {}) => {
   const quantity = Number(line.quantity) || 0;
@@ -18,8 +21,9 @@ export const computeLine = (line = {}, tax = {}) => {
   const gross = round2(quantity * unitPrice);
   const valueExclST = round2(Math.max(0, gross - discount));
   const fixed = round2(line.fixedNotifiedValue);
-  const { percent, perUnit } = parseRate(tax.rate);
-  const third = /3rd schedule/i.test(tax.saleType || "");
+  const lineTax = line.tax || tax;
+  const { percent, perUnit } = parseRate(lineTax.rate);
+  const third = /3rd schedule/i.test(lineTax.saleType || "");
   const base = third && fixed > 0 ? fixed : valueExclST;
   const fx = Number(tax.exchangeRate) > 0 ? Number(tax.exchangeRate) : 1;
   const salesTax = round2((base * percent) / 100 + (perUnit / fx) * quantity * (1 + percent / 100));
